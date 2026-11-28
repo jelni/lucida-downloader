@@ -16,6 +16,18 @@ a multithreaded client for downloading music for free with
 cargo install --git https://github.com/jelni/lucida-downloader
 ```
 
+## desktop app
+
+Build both the desktop app and downloader with
+
+```
+cargo build --release --bins
+```
+
+Then run `target/release/lucida-desktop` (or `lucida-desktop.exe` on Windows).
+The desktop app starts the accompanying `lucida` executable, so keep both
+executables together or make `lucida` available on your `PATH`.
+
 ## usage
 
 - find the albums you want to download on https://play.qobuz.com/ (requires an
