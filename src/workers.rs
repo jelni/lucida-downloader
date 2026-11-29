@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -65,6 +66,7 @@ pub async fn run_track_worker(
     force_download: bool,
     config: DownloadConfig,
     album_path: Arc<PathBuf>,
+    existing_track_stems: Arc<HashSet<String>>,
     running: Arc<AtomicBool>,
 ) {
     while running.load(Ordering::Relaxed) {
@@ -83,6 +85,7 @@ pub async fn run_track_worker(
             force_download,
             &config,
             album_path.clone(),
+            existing_track_stems.clone(),
             running.clone(),
         )
         .await;

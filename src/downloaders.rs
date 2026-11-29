@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -107,6 +108,11 @@ pub async fn download_album(
 
     if !skip.tracks {
         let worker_count = track_workers.min(tracks_len);
+        let existing_track_stems = if force_download {
+            Arc::new(HashSet::new())
+        } else {
+            Arc::new(read_existing_track_stems(&album_path).await)
+        };
 
         tracing::info!("spawning {worker_count} track workers");
 
@@ -122,6 +128,7 @@ pub async fn download_album(
                     force_download,
                     config.clone(),
                     album_path.clone(),
+                    existing_track_stems.clone(),
                     running.clone(),
                 )
                 .instrument(tracing::info_span!("track", track_worker)),
@@ -131,6 +138,21 @@ pub async fn download_album(
         {
             result.unwrap();
         }
+    }
+
+    async fn read_existing_track_stems(album_path: &Path) -> HashSet<String> {
+        let mut stems = HashSet::new();
+        let mut directory = fs::read_dir(album_path).await.unwrap();
+
+        while let Some(entry) = directory.next_entry().await.unwrap() {
+            if entry.file_type().await.unwrap().is_file()
+                && let Some(stem) = entry.path().file_stem().and_then(|stem| stem.to_str())
+            {
+                stems.insert(stem.to_owned());
+            }
+        }
+
+        stems
     }
 
     if skip.cover || is_grouped_single || !running.load(Ordering::Relaxed) {
@@ -205,6 +227,7 @@ pub async fn request_and_download_track(
     force_download: bool,
     config: &DownloadConfig,
     album_path: Arc<PathBuf>,
+    existing_track_stems: Arc<HashSet<String>>,
     running: Arc<AtomicBool>,
 ) {
     // HACK(jel): this seems to be the only way to detect tracks that are
@@ -217,20 +240,9 @@ pub async fn request_and_download_track(
     let file_stem =
         text_utils::format_track_stem(track, track_number, track_count, is_grouped_single);
 
-    if !force_download {
-        let mut directory = fs::read_dir(album_path.as_path()).await.unwrap();
-
-        while let Some(entry) = directory.next_entry().await.unwrap() {
-            if entry.file_type().await.unwrap().is_file()
-                && entry
-                    .path()
-                    .file_stem()
-                    .is_some_and(|stem| stem.to_str().unwrap() == file_stem)
-            {
-                tracing::info!("track {} is already downloaded", track.title);
-                return;
-            }
-        }
+    if !force_download && existing_track_stems.contains(&file_stem) {
+        tracing::info!("track {} is already downloaded", track.title);
+        return;
     }
 
     tracing::info!("downloading track {}", track.title);
