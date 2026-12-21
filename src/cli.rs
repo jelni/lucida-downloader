@@ -4,7 +4,7 @@ use clap::{Parser, ValueEnum};
 
 #[expect(clippy::struct_excessive_bools)]
 #[derive(Parser)]
-#[command(arg_required_else_help = true)]
+#[command(version, arg_required_else_help = true)]
 pub struct Cli {
     /// URLs to download
     pub urls: Vec<String>,
