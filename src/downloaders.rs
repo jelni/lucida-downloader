@@ -356,6 +356,7 @@ async fn download_track(
             .map_or(mime_type.as_str(), |(mime_type, _)| mime_type)
         {
             "audio/flac" => "flac",
+            "audio/opus" => "opus",
             "audio/mpeg" => "mp3",
             "audio/mp4" => "m4a",
             _ => panic!("unsupported mime type {mime_type}"),
